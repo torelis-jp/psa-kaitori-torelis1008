@@ -724,6 +724,8 @@
   var COMP_GAP=0.10;             // 乖離発動: 自店(スニダン基準)と競合が これ以上(10%以上)離れた時
   var LOW_MARGIN_MAX=15000;      // 基準価格がこの額以下 → 掛け率 0.85
   var MID_MARGIN_MAX=50000;      // 基準価格がこの額以下 → 掛け率 0.9 （超は 0.93）
+  var HIFIX_MIN=2500000;         // 基準価格がこの額以上 → 高額特別ルール
+  var HIFIX_ADD=50000;           // 高額ルール: シンソク買取価格 + この額 で固定
   // 型番トークン正規化（SNKRDUNK「SM-P 397」も競合「397/SM-P」も同じキーに）
   function normTok(s){
     if(!s) return '';
@@ -797,7 +799,16 @@
   function recalc(it){
     if(!it||it.manual) return;
     var ref=cardRef(it);
-    if(!(ref>0)){ it.buy=0; it.base=0; it.adjusted=false; it.adjDir=''; it.effMargin=null; return; }  // 基準価格なし=要確認
+    if(!(ref>0)){ it.buy=0; it.base=0; it.adjusted=false; it.adjDir=''; it.effMargin=null; it.hiFix=false; return; }  // 基準価格なし=要確認
+    // 高額特別ルール: 基準価格 250万以上 → シンソク買取価格 + 5万 で固定（シンソク価格がある場合のみ）
+    {
+      var csH=Number(it.compS)||0;
+      if(ref>=HIFIX_MIN && csH>0){
+        it.buy=csH+HIFIX_ADD; it.base=it.buy; it.adjusted=true; it.adjDir='fix'; it.hiFix=true; it.effMargin=snapNear(it.buy/ref);
+        return;
+      }
+    }
+    it.hiFix=false;
     // 掛け率 階層デフォルト: 15,000以下=0.88 / 50,000以下=0.92 / それ以外=0.95（手動選択時は尊重）
     if(!it.mUser){ it.margin = (ref<=LOW_MARGIN_MAX ? 0.88 : (ref<=MID_MARGIN_MAX ? 0.92 : 0.95)); }
     if(it.mUser && it.margin>COMP_CAP) it.margin=COMP_CAP;             // 手動でも上限0.98
@@ -1102,14 +1113,14 @@
         var pt = it.compT? ('ト¥'+yen(it.compT)) : '';
         var cc = [ps,pt].filter(Boolean).join('　');
         if(cc){
-          var mark = it.adjusted ? ('　'+(it.adjDir==='down'?'↓調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)':'↑調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)')) : '';
-          var cls = it.adjusted ? (it.adjDir==='down'?' adj down':' adj') : '';
+          var mark = it.adjDir==='fix' ? '　★高額固定(シンソク+5万)' : (it.adjusted ? ('　'+(it.adjDir==='down'?'↓調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)':'↑調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)')) : '');
+          var cls = it.adjDir==='fix' ? ' adj fix' : (it.adjusted ? (it.adjDir==='down'?' adj down':' adj') : '');
           compStr = '<span class="epcomp'+cls+'">'+cc+mark+'</span>';
         } else {
           compStr = '<span class="epcomp none">競合データなし</span>';
         }
       }
-      var priceColor = it.manual ? 'color:#ffd27a' : (it.adjDir==='down' ? 'color:#ff9a6a' : (it.adjusted ? 'color:#7ec8ff' : ''));
+      var priceColor = it.manual ? 'color:#ffd27a' : (it.adjDir==='fix' ? 'color:#8affc0' : (it.adjDir==='down' ? 'color:#ff9a6a' : (it.adjusted ? 'color:#7ec8ff' : '')));
       return '<div class="epRow" draggable="true" data-i="'+i+'">'+
         '<span class="epdrag" title="ドラッグで移動">⠿</span>'+
         (it.img?'<img class="epimg" src="'+esc(it.img)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'<span class="epimg"></span>')+
