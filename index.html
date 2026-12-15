@@ -724,8 +724,18 @@
   var COMP_GAP=0.10;             // 乖離発動: 自店(スニダン基準)と競合が これ以上(10%以上)離れた時
   var LOW_MARGIN_MAX=15000;      // 基準価格がこの額以下 → 掛け率 0.85
   var MID_MARGIN_MAX=50000;      // 基準価格がこの額以下 → 掛け率 0.9 （超は 0.93）
-  var HIFIX_MIN=2500000;         // 基準価格がこの額以上 → 高額特別ルール
-  var HIFIX_ADD=50000;           // 高額ルール: シンソク買取価格 + この額 で固定
+  // シンソク買取価格がある場合の固定ルール: [シンソク買取価格の上限(未満), 上乗せ額]。上限はシンソク買取価格で判定。
+  var SHIN_FIX_TIERS=[
+    [30000,    500],    // 0〜3万:     +500
+    [50000,    1000],   // 3万〜5万:   +1000
+    [100000,   5000],   // 5万〜10万:  +5000
+    [200000,   7000],   // 10万〜20万: +7000
+    [500000,   10000],  // 20万〜50万: +10000
+    [1000000,  20000],  // 50万〜100万:+20000
+    [2000000,  30000],  // 100万〜200万:+30000
+    [Infinity, 50000]   // 200万〜:    +50000
+  ];
+  function shinFixAdd(cs){ for(var i=0;i<SHIN_FIX_TIERS.length;i++){ if(cs<SHIN_FIX_TIERS[i][0]) return SHIN_FIX_TIERS[i][1]; } return 50000; }
   // 型番トークン正規化（SNKRDUNK「SM-P 397」も競合「397/SM-P」も同じキーに）
   function normTok(s){
     if(!s) return '';
@@ -800,15 +810,16 @@
     if(!it||it.manual) return;
     var ref=cardRef(it);
     if(!(ref>0)){ it.buy=0; it.base=0; it.adjusted=false; it.adjDir=''; it.effMargin=null; it.hiFix=false; return; }  // 基準価格なし=要確認
-    // 高額特別ルール: 基準価格 250万以上 → シンソク買取価格 + 5万 で固定（シンソク価格がある場合のみ）
+    // 固定ルール: シンソク買取価格がある → シンソク買取価格 + 価格帯別の上乗せ額（帯はシンソク買取価格で判定）
     {
       var csH=Number(it.compS)||0;
-      if(ref>=HIFIX_MIN && csH>0){
-        it.buy=csH+HIFIX_ADD; it.base=it.buy; it.adjusted=true; it.adjDir='fix'; it.hiFix=true; it.effMargin=snapNear(it.buy/ref);
+      if(csH>0){
+        it.buy=csH+shinFixAdd(csH); it.base=it.buy; it.adjusted=true; it.adjDir='fix'; it.hiFix=true; it.effMargin=snapNear(it.buy/ref);
         return;
       }
     }
     it.hiFix=false;
+    // ↓ シンソク買取価格が無いカードのみ: スニダン基準の掛け率＋競合乖離ルール（前回と同じ）
     // 掛け率 階層デフォルト: 15,000以下=0.88 / 50,000以下=0.92 / それ以外=0.95（手動選択時は尊重）
     if(!it.mUser){ it.margin = (ref<=LOW_MARGIN_MAX ? 0.88 : (ref<=MID_MARGIN_MAX ? 0.92 : 0.95)); }
     if(it.mUser && it.margin>COMP_CAP) it.margin=COMP_CAP;             // 手動でも上限0.98
@@ -1113,7 +1124,8 @@
         var pt = it.compT? ('ト¥'+yen(it.compT)) : '';
         var cc = [ps,pt].filter(Boolean).join('　');
         if(cc){
-          var mark = it.adjDir==='fix' ? '　★高額固定(シンソク+5万)' : (it.adjusted ? ('　'+(it.adjDir==='down'?'↓調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)':'↑調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)')) : '');
+          var fixAdd = it.adjDir==='fix' ? (Number(it.buy)-(Number(it.compS)||0)) : 0;
+          var mark = it.adjDir==='fix' ? ('　★固定(シンソク+'+yen(fixAdd)+'円)') : (it.adjusted ? ('　'+(it.adjDir==='down'?'↓調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)':'↑調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)')) : '');
           var cls = it.adjDir==='fix' ? ' adj fix' : (it.adjusted ? (it.adjDir==='down'?' adj down':' adj') : '');
           compStr = '<span class="epcomp'+cls+'">'+cc+mark+'</span>';
         } else {
