@@ -689,7 +689,14 @@
     var maxW, cap, flo;
     if(isAct){ maxW=Math.min(980,(window.innerWidth||1240)-48); cap=0.80; flo=0.42; }
     else      { maxW=Math.min(460,(window.innerWidth||1240)-48); cap=0.42; flo=0.24; }
-    var sc=maxW/1240; if(sc>cap) sc=cap; if(sc<flo) sc=flo;
+    var sc=maxW/1240; if(sc>cap) sc=cap;
+    // アクティブ(編集中)は画面の高さにも収める=上部が切れないように高さ基準でも縮小
+    if(isAct){
+      var availH=(window.innerHeight||900)-110;   // 上部メニュー/バー分の余白を確保
+      var scH=availH/1754;
+      if(scH>0 && sc>scH) sc=scH;
+    }
+    if(sc<flo) sc=flo;
     s._board.style.transform='scale('+sc+')';
     if(s._holder){ s._holder.style.width=(1240*sc)+'px'; s._holder.style.height=(1754*sc)+'px'; }
     if(s._wrap){ s._wrap.style.width=Math.round(1240*sc+24)+'px'; }
@@ -726,7 +733,7 @@
   var MID_MARGIN_MAX=50000;      // 基準価格がこの額以下 → 掛け率 0.9 （超は 0.93）
   // シンソク買取価格がある場合の固定ルール: [シンソク買取価格の上限(未満), 上乗せ額]。上限はシンソク買取価格で判定。
   var SHIN_FIX_TIERS=[
-    [30000,    500],    // 0〜3万:     +500
+    [30000,    500],    // 1万〜3万:   +500
     [50000,    1000],   // 3万〜5万:   +1000
     [100000,   5000],   // 5万〜10万:  +5000
     [200000,   7000],   // 10万〜20万: +7000
@@ -735,7 +742,7 @@
     [2000000,  30000],  // 100万〜200万:+30000
     [Infinity, 50000]   // 200万〜:    +50000
   ];
-  function shinFixAdd(cs){ for(var i=0;i<SHIN_FIX_TIERS.length;i++){ if(cs<SHIN_FIX_TIERS[i][0]) return SHIN_FIX_TIERS[i][1]; } return 50000; }
+  function shinFixAdd(cs){ if(cs<=10000) return 0; for(var i=0;i<SHIN_FIX_TIERS.length;i++){ if(cs<SHIN_FIX_TIERS[i][0]) return SHIN_FIX_TIERS[i][1]; } return 50000; }  // 1万円以下はそのまま(上乗せ0)
   // 型番トークン正規化（SNKRDUNK「SM-P 397」も競合「397/SM-P」も同じキーに）
   function normTok(s){
     if(!s) return '';
@@ -1125,7 +1132,7 @@
         var cc = [ps,pt].filter(Boolean).join('　');
         if(cc){
           var fixAdd = it.adjDir==='fix' ? (Number(it.buy)-(Number(it.compS)||0)) : 0;
-          var mark = it.adjDir==='fix' ? ('　★固定(シンソク+'+yen(fixAdd)+'円)') : (it.adjusted ? ('　'+(it.adjDir==='down'?'↓調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)':'↑調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)')) : '');
+          var mark = it.adjDir==='fix' ? (fixAdd>0 ? ('　★固定(シンソク+'+yen(fixAdd)+'円)') : '　★固定(シンソクそのまま)') : (it.adjusted ? ('　'+(it.adjDir==='down'?'↓調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)':'↑調整(掛け率自動'+Math.round((it.effMargin||0)*100)+'%)')) : '');
           var cls = it.adjDir==='fix' ? ' adj fix' : (it.adjusted ? (it.adjDir==='down'?' adj down':' adj') : '');
           compStr = '<span class="epcomp'+cls+'">'+cc+mark+'</span>';
         } else {
