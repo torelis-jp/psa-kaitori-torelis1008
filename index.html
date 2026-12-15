@@ -755,20 +755,35 @@
     return best;
   }
   // 同じ型番の候補から、カード名に最も近いものの価格を返す(名前が合わなければnull=誤マッチ防止)
-  function pickComp(arr, cardNorm){
+  // カードのランク(V/VMAX/VSTAR/GX/ex等)を判定。VMAX/VSTARはVより先に判定する
+  function cardRank(s){
+    s=String(s||'').toUpperCase().replace(/[！-～]/g,function(ch){return String.fromCharCode(ch.charCodeAt(0)-0xFEE0);});
+    if(/VMAX/.test(s)) return 'VMAX';
+    if(/VSTAR/.test(s)) return 'VSTAR';
+    if(/V-?UNION/.test(s)) return 'VUNION';
+    if(/\bGX\b/.test(s) || /GX$/.test(s)) return 'GX';
+    if(/\bEX\b/.test(s) || /EX$/.test(s)) return 'EX';          // ex/EX
+    if(/(^|[^A-Z])V([^A-Z]|$)/.test(s)) return 'V';             // 単独のV
+    return 'NONE';
+  }
+  function pickComp(arr, cardNorm, cardRankV){
     if(!arr||!arr.length) return null;
     var best=null, bestScore=-1;
-    for(var i=0;i<arr.length;i++){ var n=normName(arr[i].name); var sc=lcsLen(n, cardNorm);
-      if(sc>bestScore){ bestScore=sc; best=arr[i]; } }
+    for(var i=0;i<arr.length;i++){
+      // ランク(V/VMAX/ex等)が両方とも明示されていて食い違う候補は除外(誤マッチ対策)
+      if(cardRankV && cardRankV!=='NONE'){ var cr=cardRank(arr[i].name); if(cr!=='NONE' && cr!==cardRankV) continue; }
+      var n=normName(arr[i].name); var sc=lcsLen(n, cardNorm);
+      if(sc>bestScore){ bestScore=sc; best=arr[i]; }
+    }
     return (best && bestScore>=3)? best.price : null;   // 3文字以上一致で採用
   }
-  // カードに競合買取を紐付け(型番+カード名で正しい1枚を選ぶ)
+  // カードに競合買取を紐付け(型番+カード名+ランクで正しい1枚を選ぶ)
   function matchComp(it){
     if(!it || it.custom){ if(it){ it.compS=null; it.compT=null; } return; }
     var tk=itemTok(it); it.tok=tk;
-    var cn=normName(it.name);
-    it.compS = tk? pickComp(compS[tk], cn) : null;
-    it.compT = tk? pickComp(compT[tk], cn) : null;
+    var cn=normName(it.name); var rk=cardRank(it.name);
+    it.compS = tk? pickComp(compS[tk], cn, rk) : null;
+    it.compT = tk? pickComp(compT[tk], cn, rk) : null;
   }
   // 基準にする競合買取（シンソク/トレカバースの高い方）
   function compBest(it){ var a=Number(it.compS)||0, b=Number(it.compT)||0; var m=Math.max(a,b); return m>0?m:0; }
