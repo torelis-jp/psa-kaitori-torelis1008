@@ -612,7 +612,7 @@
     <div class="epHead">編集リスト <span id="epCount"></span></div>
     <button id="epRefresh" onclick="refreshPrices()">最安値を更新（スニダン）</button>
     <button id="epComp" onclick="refreshComp()">競合買取を更新（シンソク/トレカバース）</button>
-    <label class="compToggle"><input type="checkbox" id="compAdjustChk" checked onchange="toggleCompAdjust(this)"> 競合に応じて自動調整（自店価格と競合シンソク/トレカバースが30%以上乖離し競合が安い時→競合の安い方に合わせて下げる）</label>
+    <label class="compToggle"><input type="checkbox" id="compAdjustChk" checked onchange="toggleCompAdjust(this)"> 競合に応じて自動調整（自店価格と競合シンソク/トレカバースが15%以上乖離し競合が安い時→競合の安い方に合わせて下げる）</label>
     <button id="epCopy" onclick="copyForX()">Xポスト用にコピー</button>
     <div id="epList"></div>
     <div class="epHint">並べ替えはプレビュー上の⠿をドラッグ</div>
@@ -721,7 +721,7 @@
   var compLoaded=false;
   var COMP_ADJUST=true;          // 競合に応じて自動調整するか（乖離ルールのマスター）
   var COMP_CAP=0.98;             // 買取上限: スニダン最安値 × この率(0.98)を超えない
-  var COMP_GAP=0.30;             // 乖離発動: 自店(スニダン基準)と競合が これ以上(30%以上)離れた時
+  var COMP_GAP=0.15;             // 乖離発動: 自店(スニダン基準)と競合が これ以上(15%以上)離れた時
   var LOW_MARGIN_MAX=15000;      // 基準価格がこの額以下 → 掛け率 0.85
   var MID_MARGIN_MAX=50000;      // 基準価格がこの額以下 → 掛け率 0.9 （超は 0.93）
   // 型番トークン正規化（SNKRDUNK「SM-P 397」も競合「397/SM-P」も同じキーに）
@@ -804,7 +804,7 @@
     var mg=Math.min((it.margin!=null?it.margin:0.93), COMP_CAP);
     var base=roundBuy(ref*mg); it.base=base;
     // 乖離ルール(低い方を採用): 自店(スニダン基準=base)と競合(シンソク/トレカバースの安い方)が
-    //   30%以上離れていて、競合の方が安い場合のみ → 競合に合わせて下げる。高い方には合わせない(払いすぎ防止)。
+    //   15%以上離れていて、競合の方が安い場合のみ → 競合に合わせて下げる。高い方には合わせない(払いすぎ防止)。
     var comps=[]; var cs=Number(it.compS)||0, ct=Number(it.compT)||0;
     if(cs>0) comps.push(cs); if(ct>0) comps.push(ct);
     var cmin=comps.length? Math.min.apply(null, comps) : 0;
@@ -830,7 +830,7 @@
     var b=document.getElementById('epComp'); if(b){ b.disabled=true; b.textContent='競合更新中…'; }
     loadComp(false).then(function(){ if(b){ b.disabled=false; b.textContent='競合買取を更新（シンソク/トレカバース）'; } });
   }
-  function toggleCompAdjust(el){ COMP_ADJUST=!!(el&&el.checked); applyCompAll(); render(); setStatus(COMP_ADJUST?'競合調整ON（自店価格と競合が30%以上乖離し競合が安い時→競合の安い方に下げる）':'競合調整OFF（スニダン×掛け率のみ）'); }
+  function toggleCompAdjust(el){ COMP_ADJUST=!!(el&&el.checked); applyCompAll(); render(); setStatus(COMP_ADJUST?'競合調整ON（自店価格と競合が15%以上乖離し競合が安い時→競合の安い方に下げる）':'競合調整OFF（スニダン×掛け率のみ）'); }
   function doSearch(){
     var q=document.getElementById('q').value.trim();
     if(!q){ setStatus('検索キーワードを入力してください。',true); return; }
